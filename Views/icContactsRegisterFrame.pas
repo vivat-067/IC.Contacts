@@ -213,7 +213,6 @@ begin
    else
        UpdateSelectedPerson;
 
-
 end;
 
 procedure TfraContactsRegister.Done;
@@ -330,7 +329,7 @@ end;
 
 procedure TfraContactsRegister.acOpenContactInfoExecute(Sender: TObject);
 begin
-  ShowContactsContactInfoEditor(cemView);
+  ShowContactsContactInfoEditor(cemEdit);
 end;
 
 procedure TfraContactsRegister.acOpenContactInfoUpdate(Sender: TObject);

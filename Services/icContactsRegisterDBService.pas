@@ -23,14 +23,14 @@ type
 
     procedure LoadContactTypes;
 
+    function AddPerson(const APerson: TPersonData): Integer;
+    procedure DeletePerson(APersonID: Integer);
     procedure FindPersons(const AFilter: TContactsRegisterFilter);
     procedure LoadPersonContacts(APersonID: Integer);
 
-    function AddPerson(const APerson: TPersonData): Integer;
     function AddContact(const AContact: TContactData): Integer;
-
-    procedure DeletePerson(APersonID: Integer);
     procedure DeleteContact(AContactID: Integer);
+    function UpdateContact(AContactID: Integer; const AContactInfo: string): Boolean;
 
     property PersonsDataSet: TFDQuery read FqryPersons;
     property ContactsDataSet: TFDQuery read FqryContacts;
@@ -99,6 +99,8 @@ begin
   FqryContactTypes.Open;
 end;
 
+
+//Основная выборка данных картотеки персональных данных с применением комбинированного фильтра
 procedure TContactsRegisterDBService.FindPersons(const AFilter: TContactsRegisterFilter);
 var
   GenderStr, FIOStr, ContactStr: string;
@@ -137,6 +139,11 @@ begin
   end;
 end;
 
+
+
+
+{$REGION 'Персона'}
+
 procedure TContactsRegisterDBService.LoadPersonContacts(APersonID: Integer);
 begin
   FqryContacts.DisableControls;
@@ -151,6 +158,7 @@ begin
     FqryContacts.EnableControls;
   end;
 end;
+
 
 function TContactsRegisterDBService.AddPerson(const APerson: TPersonData): Integer;
 begin
@@ -205,6 +213,11 @@ begin
 
 end;
 
+{$ENDREGION}
+
+
+{$REGION 'Контакт Инфо'}
+
 function TContactsRegisterDBService.AddContact(const AContact: TContactData): Integer;
 begin
   FqryExec.Close;
@@ -251,6 +264,32 @@ begin
     end;
   end;
 end;
+
+function TContactsRegisterDBService.UpdateContact(AContactID: Integer;
+  const AContactInfo: string): Boolean;
+begin
+ FqryExec.Close;
+  FqryExec.SQL.Text := 'EXECUTE PROCEDURE SP_UPDATE_CONTACT(:P_ID, :P_CONTACT_INFO)';
+  FqryExec.ParamByName('P_ID').AsInteger           := AContactID;
+  FqryExec.ParamByName('P_CONTACT_INFO').AsString  := Trim(AContactInfo);
+
+  FConnection.StartTransaction;
+  try
+    FqryExec.ExecSQL;
+    FConnection.Commit;
+  except
+    on E: Exception do
+    begin
+      if FConnection.InTransaction then
+        FConnection.Rollback;
+      raise;
+    end;
+  end;
+end;
+
+
+
+{$ENDREGION}
 
 
 end.

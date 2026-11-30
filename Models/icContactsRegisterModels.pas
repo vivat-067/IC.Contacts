@@ -13,6 +13,7 @@ type
   end;
 
   TContactData = record
+    ID: Integer;
     PersonID: Integer;
     TypeID: Integer;
     TypeName: string;

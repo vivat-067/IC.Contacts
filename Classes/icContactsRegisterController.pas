@@ -32,21 +32,23 @@ type
     property ContactsDataSet: TDataSet read GetContactsDataSet;
     property ContactTypesDataSet: TDataSet read GetContactTypesDataSet;
 
+    function InitializeData: Boolean;
+
     constructor Create(AConnection: TFDConnection);
     destructor Destroy; override;
 
-    function InitializeData: Boolean;
     function ApplyFilter(const ASourceFilter: TContactsRegisterFilter): Boolean;
     function ResetFilter: Boolean;
-    function LoadPersonContacts(APersonID: Integer; AForceReload: Boolean = False): Boolean;
 
     function AddPerson(const APerson: TPersonData): Boolean;
-    function AddContact(APersonID, ATypeID: Integer; const AContactInfo: string): Boolean;
-
     function DeletePerson(APersonID: Integer): Boolean;
-    function DeleteContact(APersonID, AContactID: Integer): Boolean;
-
     function GetCurrentPersonData(out APerson: TPersonData): Boolean;
+    function LoadPersonContacts(APersonID: Integer; AForceReload: Boolean = False): Boolean;
+
+    function AddContact(APersonID, ATypeID: Integer; const AContactInfo: string): Boolean;
+    function DeleteContact(APersonID, AContactID: Integer): Boolean;
+    function UpdateContact(APersonID, AContactID: Integer; const AContactInfo: string): Boolean;
+
     function GetCurrentContactData(out AContact: TContactData): Boolean;
   end;
 
@@ -57,7 +59,7 @@ uses
 
 resourcestring
   rsNoPersonSelected   = 'Не выбран человек.';
-  rsNoСontactSelected  = 'Не выбран контакт.';
+  rsNoContactSelected  = 'Не выбран контакт.';
   rsNoPersonForContact = 'Не выбран человек для добавления контакта.';
   rsInvalidPersonData  = 'Заполните обязательные поля: Фамилия, Имя, Пол и Дата рождения.';
   rsInvalidContactData = 'Выберите тип контакта и введите контактные данные.';
@@ -97,25 +99,6 @@ begin
   Result := FDBService.ContactTypesDataSet;
 end;
 
-function TContactsRegisterController.LoadPersonContacts(APersonID: Integer; AForceReload: Boolean): Boolean;
-begin
-  Result := True;
-  if (not AForceReload) and (APersonID = FLastLoadedPersonID) then
-    Exit;
-
-  FErrorStr := string.Empty;
-  FLastLoadedPersonID := APersonID;
-  try
-    FDBService.LoadPersonContacts(APersonID);
-  except
-    on E: Exception do
-    begin
-      FErrorStr := ExtractReadableDBError(E);
-      Result := False;
-    end;
-  end;
-end;
-
 function TContactsRegisterController.InitializeData: Boolean;
 begin
   Result := False;
@@ -135,6 +118,8 @@ begin
     FIsLoading := False;
   end;
 end;
+
+{$REGION 'Фильтр'}
 
 function TContactsRegisterController.ApplyFilter(const ASourceFilter: TContactsRegisterFilter): Boolean;
 begin
@@ -168,27 +153,10 @@ begin
   Result := ApplyFilter(nil);
 end;
 
+{$ENDREGION}
 
 
-function TContactsRegisterController.GetCurrentPersonData(out APerson: TPersonData): Boolean;
-var
-  DataSet: TDataSet;
-begin
-  Result := False;
-  APerson := Default(TPersonData);
-
-  DataSet := FDBService.PersonsDataSet;
-  if Assigned(DataSet) and DataSet.Active and (not DataSet.IsEmpty) then
-  begin
-    APerson.ID         := DataSet.FieldByName('ID').AsInteger;
-    APerson.LastName   := DataSet.FieldByName('LAST_NAME').AsString;
-    APerson.FirstName  := DataSet.FieldByName('FIRST_NAME').AsString;
-    APerson.MiddleName := DataSet.FieldByName('MIDDLE_NAME').AsString;
-    APerson.Gender     := DataSet.FieldByName('GENDER').AsString;
-    APerson.BirthDate  := DataSet.FieldByName('BIRTH_DATE').AsDateTime;
-    Result := True;
-  end;
-end;
+{$REGION 'Персона'}
 
 function TContactsRegisterController.AddPerson(const APerson: TPersonData): Boolean;
 var
@@ -219,24 +187,72 @@ begin
 end;
 
 
-function TContactsRegisterController.GetCurrentContactData(out AContact: TContactData): Boolean;
+function TContactsRegisterController.DeletePerson(APersonID: Integer): Boolean;
+begin
+  Result := False;
+  FErrorStr := string.Empty;
+
+  if APersonID <= 0 then
+  begin
+    FErrorStr := rsNoPersonSelected;
+    Exit;
+  end;
+
+  try
+    FDBService.DeletePerson(APersonID);
+    ApplyFilter(nil);
+    Result := True;
+  except
+    on E: Exception do
+      FErrorStr := ExtractReadableDBError(E);
+  end;
+end;
+
+function TContactsRegisterController.GetCurrentPersonData(out APerson: TPersonData): Boolean;
 var
   DataSet: TDataSet;
 begin
   Result := False;
-  AContact := Default(TContactData);
+  APerson := Default(TPersonData);
 
-  DataSet := FDBService.ContactsDataSet;
+  DataSet := FDBService.PersonsDataSet;
   if Assigned(DataSet) and DataSet.Active and (not DataSet.IsEmpty) then
   begin
-    AContact.TypeID      := DataSet.FieldByName('TYPE_ID').AsInteger;
-    AContact.TypeName    := DataSet.FieldByName('TYPE_NAME').AsString;
-    AContact.ContactInfo := DataSet.FieldByName('CONTACT_INFO').AsString;
+    APerson.ID         := DataSet.FieldByName('ID').AsInteger;
+    APerson.LastName   := DataSet.FieldByName('LAST_NAME').AsString;
+    APerson.FirstName  := DataSet.FieldByName('FIRST_NAME').AsString;
+    APerson.MiddleName := DataSet.FieldByName('MIDDLE_NAME').AsString;
+    APerson.Gender     := DataSet.FieldByName('GENDER').AsString;
+    APerson.BirthDate  := DataSet.FieldByName('BIRTH_DATE').AsDateTime;
     Result := True;
   end;
 end;
 
 
+function TContactsRegisterController.LoadPersonContacts(APersonID: Integer; AForceReload: Boolean): Boolean;
+begin
+  Result := True;
+  if (not AForceReload) and (APersonID = FLastLoadedPersonID) then
+    Exit;
+
+  FErrorStr := string.Empty;
+  FLastLoadedPersonID := APersonID;
+  try
+    FDBService.LoadPersonContacts(APersonID);
+  except
+    on E: Exception do
+    begin
+      FErrorStr := ExtractReadableDBError(E);
+      Result := False;
+    end;
+  end;
+end;
+
+{$ENDREGION}
+
+
+
+{$REGION 'Контакт Инфо'}
 function TContactsRegisterController.AddContact(APersonID, ATypeID: Integer; const AContactInfo: string): Boolean;
 var
   ContactData: TContactData;
@@ -273,27 +289,6 @@ begin
 end;
 
 
-function TContactsRegisterController.DeletePerson(APersonID: Integer): Boolean;
-begin
-  Result := False;
-  FErrorStr := string.Empty;
-
-  if APersonID <= 0 then
-  begin
-    FErrorStr := rsNoPersonSelected;
-    Exit;
-  end;
-
-  try
-    FDBService.DeletePerson(APersonID);
-    ApplyFilter(nil);
-    Result := True;
-  except
-    on E: Exception do
-      FErrorStr := ExtractReadableDBError(E);
-  end;
-end;
-
 function TContactsRegisterController.DeleteContact(APersonID, AContactID: Integer): Boolean;
 begin
   Result := False;
@@ -301,19 +296,72 @@ begin
 
   if (APersonID <= 0) or (AContactID <= 0) then
   begin
-    FErrorStr := rsNoСontactSelected;
+    FErrorStr := rsNoContactSelected;
     Exit;
   end;
 
   try
     FDBService.DeleteContact(AContactID);
-    LoadPersonContacts(APersonID, True);
+     LoadPersonContacts(APersonID, True);
     Result := True;
   except
     on E: Exception do
       FErrorStr := ExtractReadableDBError(E);
   end;
 end;
+
+
+function TContactsRegisterController.UpdateContact(APersonID, AContactID: Integer;
+  const AContactInfo: string): Boolean;
+begin
+  Result := False;
+  FErrorStr := string.Empty;
+
+  if (APersonID <= 0) or (AContactID <= 0) then
+  begin
+    FErrorStr := rsNoContactSelected;
+    Exit;
+  end;
+
+  if Trim(AContactInfo) = '' then
+  begin
+    FErrorStr := rsInvalidContactData;
+    Exit;
+  end;
+
+  try
+    FDBService.UpdateContact(AContactID, Trim(AContactInfo));
+     LoadPersonContacts(APersonID, True);
+    FDBService.ContactsDataSet.Locate('ID', AContactID, []);
+    Result := True;
+  except
+    on E: Exception do
+      FErrorStr := ExtractReadableDBError(E);
+  end;
+end;
+
+
+function TContactsRegisterController.GetCurrentContactData(out AContact: TContactData): Boolean;
+var
+  DataSet: TDataSet;
+begin
+  Result := False;
+  AContact := Default(TContactData);
+
+  DataSet := FDBService.ContactsDataSet;
+  if Assigned(DataSet) and DataSet.Active and (not DataSet.IsEmpty) then
+  begin
+    AContact.ID          := DataSet.FieldByName('ID').AsInteger;
+    AContact.TypeID      := DataSet.FieldByName('TYPE_ID').AsInteger;
+    AContact.TypeName    := DataSet.FieldByName('TYPE_NAME').AsString;
+    AContact.ContactInfo := DataSet.FieldByName('CONTACT_INFO').AsString;
+    Result := True;
+  end;
+end;
+
+
+{$ENDREGION}
+
 
 end.
 

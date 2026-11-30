@@ -37,11 +37,11 @@ type
     procedure acSaveUpdate(Sender: TObject);
     procedure acCloseExecute(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
-    procedure edEditorPropertiesChange(Sender: TObject);
     procedure EditorPropertiesChange(Sender: TObject);
   private
     FController: TContactsRegisterController;
     FMode: TEditorMode;
+    FContactID: Integer;
     FPersonID: Integer;
     FIsSaved: Boolean;
     FIsModified: Boolean;
@@ -80,7 +80,6 @@ procedure TfrmContactsContactInfoEditor.FormCreate(Sender: TObject);
 begin
   FIsSaved := False;
   FIsModified := False;
-  FPersonID := -1;
 end;
 
 procedure TfrmContactsContactInfoEditor.FormShow(Sender: TObject);
@@ -131,9 +130,12 @@ end;
 procedure TfrmContactsContactInfoEditor.Init(AController: TContactsRegisterController;
      AMode: TEditorMode; APersonID: Integer);
 begin
-  FController := AController;
+ FController := AController;
+
   FMode := AMode;
   FPersonID := APersonID;
+  FContactID := -1;
+
   FIsSaved := False;
 
   FillContactTypesCombo;
@@ -143,7 +145,7 @@ begin
     LoadContactInfoToUI;
 
   FIsModified := False;
-end;
+ end;
 
 procedure TfrmContactsContactInfoEditor.SetUIState;
 var
@@ -171,8 +173,9 @@ begin
 
   liSave.Visible := IsEditable;
 
-  cmbContactType.Properties.ReadOnly := not IsEditable;
+  cmbContactType.Properties.ReadOnly := not IsEditable or (FMode in [cemEdit]);
   edContactInfo.Properties.ReadOnly  := not IsEditable;
+
 end;
 
 procedure TfrmContactsContactInfoEditor.LoadContactInfoToUI;
@@ -181,6 +184,7 @@ var
 begin
   if Assigned(FController) and FController.GetCurrentContactData(ContactData) then
   begin
+    FContactID := ContactData.ID;
     edContactInfo.Text := ContactData.ContactInfo;
 
     cmbContactType.ItemIndex := -1;
@@ -198,6 +202,8 @@ end;
 function TfrmContactsContactInfoEditor.ReadContactFromUI: TContactData;
 begin
   Result := Default(TContactData);
+
+  Result.ID := FContactID;
   Result.PersonID := FPersonID;
 
   if cmbContactType.ItemIndex >= 0 then
@@ -237,8 +243,7 @@ begin
     cemCreate:
       Result := FController.AddContact(AContact.PersonID, AContact.TypeID, AContact.ContactInfo);
     cemEdit:
-      // Заглушка Result := FController.UpdateContact(AContact);
-      Result := False;
+      Result := FController.UpdateContact(AContact.PersonID, AContact.ID, AContact.ContactInfo);
   end;
 
   if Result then
@@ -272,11 +277,6 @@ procedure TfrmContactsContactInfoEditor.EditorPropertiesChange(
   Sender: TObject);
 begin
    FIsModified:=True;
-end;
-
-procedure TfrmContactsContactInfoEditor.edEditorPropertiesChange(Sender: TObject);
-begin
-  FIsModified := True;
 end;
 
 procedure TfrmContactsContactInfoEditor.acCloseExecute(Sender: TObject);
