@@ -40,10 +40,13 @@ type
     function ApplyFilter(const ASourceFilter: TContactsRegisterFilter): Boolean;
     function ResetFilter: Boolean;
 
-    function AddPerson(const APerson: TPersonData): Boolean;
-    function DeletePerson(APersonID: Integer): Boolean;
     function GetCurrentPersonData(out APerson: TPersonData): Boolean;
     function LoadPersonContacts(APersonID: Integer; AForceReload: Boolean = False): Boolean;
+
+    function AddPerson(const APerson: TPersonData): Boolean;
+    function DeletePerson(APersonID: Integer): Boolean;
+    function UpdatePerson(const APerson: TPersonData): Boolean;
+
 
     function AddContact(APersonID, ATypeID: Integer; const AContactInfo: string): Boolean;
     function DeleteContact(APersonID, AContactID: Integer): Boolean;
@@ -208,6 +211,40 @@ begin
   end;
 end;
 
+
+function TContactsRegisterController.UpdatePerson(const APerson: TPersonData): Boolean;
+begin
+ Result := False;
+  FErrorStr := string.Empty;
+
+  if (APerson.ID <= 0) or
+     (Trim(APerson.LastName) = '') or
+     (Trim(APerson.FirstName) = '') or
+     (Trim(APerson.Gender) = '') or
+     (APerson.BirthDate = 0) then
+  begin
+    FErrorStr := rsInvalidPersonData;
+    Exit;
+  end;
+
+  try
+    FDBService.UpdatePerson(APerson);
+    if ApplyFilter(nil) then
+    begin
+      if not FDBService.PersonsDataSet.Locate('ID', APerson.ID, []) then
+      begin
+        FFilter.Clear;
+        if ApplyFilter(nil) then
+          FDBService.PersonsDataSet.Locate('ID', APerson.ID, []);
+      end;
+    end;
+    Result := True;
+  except
+    on E: Exception do
+      FErrorStr := ExtractReadableDBError(E);
+  end;
+end;
+
 function TContactsRegisterController.GetCurrentPersonData(out APerson: TPersonData): Boolean;
 var
   DataSet: TDataSet;
@@ -316,19 +353,16 @@ function TContactsRegisterController.UpdateContact(APersonID, AContactID: Intege
 begin
   Result := False;
   FErrorStr := string.Empty;
-
   if (APersonID <= 0) or (AContactID <= 0) then
   begin
     FErrorStr := rsNoContactSelected;
     Exit;
   end;
-
   if Trim(AContactInfo) = '' then
   begin
     FErrorStr := rsInvalidContactData;
     Exit;
   end;
-
   try
     FDBService.UpdateContact(AContactID, Trim(AContactInfo));
      LoadPersonContacts(APersonID, True);

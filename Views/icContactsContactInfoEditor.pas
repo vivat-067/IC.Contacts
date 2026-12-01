@@ -135,15 +135,11 @@ begin
   FMode := AMode;
   FPersonID := APersonID;
   FContactID := -1;
-
   FIsSaved := False;
-
   FillContactTypesCombo;
   SetUIState;
-
   if not (FMode in [cemCreate]) then
     LoadContactInfoToUI;
-
   FIsModified := False;
  end;
 

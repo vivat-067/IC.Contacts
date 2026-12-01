@@ -23,10 +23,12 @@ type
 
     procedure LoadContactTypes;
 
-    function AddPerson(const APerson: TPersonData): Integer;
-    procedure DeletePerson(APersonID: Integer);
     procedure FindPersons(const AFilter: TContactsRegisterFilter);
     procedure LoadPersonContacts(APersonID: Integer);
+
+    function AddPerson(const APerson: TPersonData): Integer;
+    procedure DeletePerson(APersonID: Integer);
+    function UpdatePerson(const APerson: TPersonData): Boolean;
 
     function AddContact(const AContact: TContactData): Integer;
     procedure DeleteContact(AContactID: Integer);
@@ -213,6 +215,40 @@ begin
 
 end;
 
+
+
+function TContactsRegisterDBService.UpdatePerson(const APerson: TPersonData): boolean;
+begin
+  Result := False;
+  FqryExec.Close;
+    FqryExec.SQL.Text :=
+      'EXECUTE PROCEDURE SP_UPDATE_PERSON(:P_ID, :P_LAST_NAME, :P_FIRST_NAME, :P_MIDDLE_NAME, :P_GENDER, :P_BIRTH_DATE)';
+
+    FqryExec.ParamByName('P_ID').AsInteger   := APerson.ID;
+    FqryExec.ParamByName('P_LAST_NAME').AsString   := Trim(APerson.LastName);
+    FqryExec.ParamByName('P_FIRST_NAME').AsString  := Trim(APerson.FirstName);
+    FqryExec.ParamByName('P_MIDDLE_NAME').AsString := Trim(APerson.MiddleName);
+    FqryExec.ParamByName('P_GENDER').AsString      := Trim(APerson.Gender);
+    FqryExec.ParamByName('P_BIRTH_DATE').AsDate    := APerson.BirthDate;
+
+  FConnection.StartTransaction;
+  try
+    FqryExec.ExecSQL;
+    FConnection.Commit;
+    Result := True;
+  except
+    on E: Exception do
+    begin
+      if FConnection.InTransaction then
+        FConnection.Rollback;
+      raise;
+    end;
+  end;
+
+
+end;
+
+
 {$ENDREGION}
 
 
@@ -268,15 +304,16 @@ end;
 function TContactsRegisterDBService.UpdateContact(AContactID: Integer;
   const AContactInfo: string): Boolean;
 begin
+ Result := False;
  FqryExec.Close;
   FqryExec.SQL.Text := 'EXECUTE PROCEDURE SP_UPDATE_CONTACT(:P_ID, :P_CONTACT_INFO)';
   FqryExec.ParamByName('P_ID').AsInteger           := AContactID;
   FqryExec.ParamByName('P_CONTACT_INFO').AsString  := Trim(AContactInfo);
-
   FConnection.StartTransaction;
   try
     FqryExec.ExecSQL;
     FConnection.Commit;
+    Result := True;
   except
     on E: Exception do
     begin
@@ -286,7 +323,6 @@ begin
     end;
   end;
 end;
-
 
 
 {$ENDREGION}
