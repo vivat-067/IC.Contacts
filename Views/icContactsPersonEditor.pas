@@ -189,16 +189,17 @@ end;
 function TfrmContactsPersonEditor.ReadPersonFromUI: TPersonData;
 begin
   Result := Default(TPersonData);
+
   if FMode in [cemView, cemEdit] then
-    Result.ID := StrToIntDef(edID.Text, 0);
+     Result.ID := StrToIntDef(edID.Text, 0);
 
   Result.LastName   := Trim(edLastName.Text);
   Result.FirstName  := Trim(edFirstName.Text);
   Result.MiddleName := Trim(edMiddleName.Text);
   Result.Gender     := VarToStr(rgGender.EditValue);
 
-  if edBirthDate.Date > 0 then
-    Result.BirthDate := edBirthDate.Date;
+  if not VarIsNull(edBirthDate.EditValue) then
+      Result.BirthDate := edBirthDate.Date;
 end;
 
 function TfrmContactsPersonEditor.SaveData(const APerson: TPersonData): Boolean;
@@ -209,8 +210,7 @@ begin
     cemCreate:
       Result := FController.AddPerson(APerson);
     cemEdit:
-      // Заглушка: Result := FController.UpdatePerson(APerson);
-      Result := False;
+      Result := FController.UpdatePerson(APerson);
   end;
 
   if Result then

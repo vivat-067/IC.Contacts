@@ -264,7 +264,7 @@ end;
 
 procedure TfraContactsRegister.acOpenPersonCardExecute(Sender: TObject);
 begin
-   ShowContactsPersonInfoEditor(cemView);
+   ShowContactsPersonInfoEditor(cemEdit);
 end;
 
 procedure TfraContactsRegister.acOpenPersonCardUpdate(Sender: TObject);
