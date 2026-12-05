@@ -216,7 +216,6 @@ function TContactsRegisterController.UpdatePerson(const APerson: TPersonData): B
 begin
  Result := False;
   FErrorStr := string.Empty;
-
   if (APerson.ID <= 0) or
      (Trim(APerson.LastName) = '') or
      (Trim(APerson.FirstName) = '') or
@@ -226,7 +225,6 @@ begin
     FErrorStr := rsInvalidPersonData;
     Exit;
   end;
-
   try
     FDBService.UpdatePerson(APerson);
     if ApplyFilter(nil) then
