@@ -150,6 +150,9 @@ BEGIN
     UPDATE PERSON_CONTACTS
     SET CONTACT_INFO = :P_CONTACT_INFO
     WHERE ID = :P_ID;
+
+    WHEN SQLCODE -803 DO
+      EXCEPTION EX_PERSON_EXISTS;
 END^
 
 
@@ -181,10 +184,11 @@ END^
 
 /* Выборка людей по комбинированному фильтру */
 CREATE OR ALTER PROCEDURE SP_FIND_PERSONS (
-    F_GENDER  CHAR(1) = NULL,
-    F_FIO     VARCHAR(150) = NULL,
-    F_CONTACT VARCHAR(100) = NULL,
-    F_AGE     INTEGER = NULL
+    F_GENDER   CHAR(1) = NULL,
+    F_FIO      VARCHAR(150) = NULL,
+    F_CONTACT  VARCHAR(100) = NULL,
+    F_AGE      INTEGER = NULL,
+    F_MAX_ROWS INTEGER = 500
 )
 RETURNS (
     ID          INTEGER,
@@ -196,60 +200,75 @@ RETURNS (
     AGE         INTEGER
 )
 AS
-DECLARE VARIABLE V_FIO_CLEAN     VARCHAR(160);
-DECLARE VARIABLE V_CONTACT_CLEAN VARCHAR(100);
+DECLARE VARIABLE V_SQL           VARCHAR(2000);
+DECLARE VARIABLE V_WHERE         VARCHAR(1000) = '';
+DECLARE VARIABLE V_FIO_CLEAN     VARCHAR(320);
+DECLARE VARIABLE V_CONTACT_CLEAN VARCHAR(200);
 DECLARE VARIABLE V_DATE_FROM     DATE;
 DECLARE VARIABLE V_DATE_TO       DATE;
 BEGIN
-    V_FIO_CLEAN = UPPER(TRIM(COALESCE(:F_FIO, '')));
+    V_FIO_CLEAN = TRIM(COALESCE(:F_FIO, ''));
     IF (CHAR_LENGTH(:V_FIO_CLEAN) < 2) THEN
         V_FIO_CLEAN = NULL;
 
-    V_CONTACT_CLEAN = UPPER(TRIM(COALESCE(:F_CONTACT, '')));
+    V_CONTACT_CLEAN = TRIM(COALESCE(:F_CONTACT, ''));
     IF (CHAR_LENGTH(:V_CONTACT_CLEAN) < 4) THEN
         V_CONTACT_CLEAN = NULL;
 
+     /* Фильтр по полу */
+    IF (:F_GENDER IN ('M', 'F')) THEN
+        V_WHERE = V_WHERE || ' AND P.GENDER = ''' || :F_GENDER || '''';
+
+    /* Фильтр по возрасту через диапазон дат рождения */
     IF (:F_AGE IS NOT NULL AND :F_AGE >= 0) THEN
     BEGIN
         V_DATE_TO   = DATEADD(-:F_AGE YEAR TO CURRENT_DATE);
         V_DATE_FROM = DATEADD(1 DAY TO DATEADD(-(:F_AGE + 1) YEAR TO CURRENT_DATE));
+        V_WHERE = V_WHERE || ' AND P.BIRTH_DATE BETWEEN ''' || :V_DATE_FROM || ''' AND ''' || :V_DATE_TO || '''';
+    END
+    
+  /* Фильтр по ФИО (от 2 символов) */
+    IF (:V_FIO_CLEAN IS NOT NULL) THEN
+    BEGIN
+        V_FIO_CLEAN = REPLACE(:V_FIO_CLEAN, '''', '''''');
+        IF (POSITION(' ' IN :V_FIO_CLEAN) = 0) THEN
+            V_WHERE = V_WHERE || ' AND (P.LAST_NAME STARTING WITH ''' || :V_FIO_CLEAN || ''' OR P.FIRST_NAME STARTING WITH ''' || :V_FIO_CLEAN || ''' OR (P.LAST_NAME || '' '' || P.FIRST_NAME || '' '' || P.MIDDLE_NAME) CONTAINING ''' || :V_FIO_CLEAN || ''')';
+        ELSE
+            V_WHERE = V_WHERE || ' AND (P.LAST_NAME || '' '' || P.FIRST_NAME || '' '' || P.MIDDLE_NAME) CONTAINING ''' || :V_FIO_CLEAN || '''';
     END
 
-    FOR SELECT
-            P.ID,
-            P.LAST_NAME,
-            P.FIRST_NAME,
-            P.MIDDLE_NAME,
-            P.GENDER,
-            P.BIRTH_DATE,
-            DATEDIFF(YEAR FROM P.BIRTH_DATE TO CURRENT_DATE) -
-            CASE
-                WHEN EXTRACT(MONTH FROM CURRENT_DATE) < EXTRACT(MONTH FROM P.BIRTH_DATE) OR
-                     (EXTRACT(MONTH FROM CURRENT_DATE) = EXTRACT(MONTH FROM P.BIRTH_DATE) AND
-                      EXTRACT(DAY FROM CURRENT_DATE) < EXTRACT(DAY FROM P.BIRTH_DATE))
-                THEN 1 ELSE 0
-            END
-        FROM PERSONS P
-        WHERE
-            (:F_GENDER IS NULL OR :F_GENDER = '' OR P.GENDER = :F_GENDER)
-            AND
-            (:V_FIO_CLEAN IS NULL OR
-             UPPER(P.LAST_NAME || ' ' || P.FIRST_NAME || ' ' || P.MIDDLE_NAME) CONTAINING :V_FIO_CLEAN)
-            AND
-            (:F_AGE IS NULL OR (P.BIRTH_DATE BETWEEN :V_DATE_FROM AND :V_DATE_TO))
-            AND
-            (:V_CONTACT_CLEAN IS NULL OR EXISTS (
-                SELECT 1
-                FROM PERSON_CONTACTS PC
-                WHERE PC.PERSON_ID = P.ID
-                  AND UPPER(PC.CONTACT_INFO) CONTAINING :V_CONTACT_CLEAN
-            ))
-        ORDER BY P.LAST_NAME, P.FIRST_NAME, P.MIDDLE_NAME
+    
+     /* Фильтр по контакту (от 4 символов подряд) */
+    IF (:V_CONTACT_CLEAN IS NOT NULL) THEN
+    BEGIN
+        V_CONTACT_CLEAN = REPLACE(:V_CONTACT_CLEAN, '''', '''''');
+        V_WHERE = V_WHERE || ' AND EXISTS (SELECT 1 FROM PERSON_CONTACTS PC WHERE PC.PERSON_ID = P.ID AND PC.CONTACT_INFO CONTAINING ''' || :V_CONTACT_CLEAN || ''')';
+    END
+    
+    
+    V_SQL = 'SELECT FIRST ' || COALESCE(:F_MAX_ROWS, 1000) || '
+                P.ID,
+                P.LAST_NAME,
+                P.FIRST_NAME,
+                P.MIDDLE_NAME,
+                P.GENDER,
+                P.BIRTH_DATE,
+                DATEDIFF(YEAR FROM P.BIRTH_DATE TO CURRENT_DATE) -
+                CASE
+                    WHEN EXTRACT(MONTH FROM CURRENT_DATE) < EXTRACT(MONTH FROM P.BIRTH_DATE) OR
+                         (EXTRACT(MONTH FROM CURRENT_DATE) = EXTRACT(MONTH FROM P.BIRTH_DATE) AND
+                          EXTRACT(DAY FROM CURRENT_DATE) < EXTRACT(DAY FROM P.BIRTH_DATE))
+                    THEN 1 ELSE 0
+                END
+            FROM PERSONS P
+            WHERE 1=1 ' || :V_WHERE || '
+            ORDER BY P.LAST_NAME, P.FIRST_NAME, P.MIDDLE_NAME';
+
+    FOR EXECUTE STATEMENT (V_SQL)
         INTO :ID, :LAST_NAME, :FIRST_NAME, :MIDDLE_NAME, :GENDER, :BIRTH_DATE, :AGE
     DO
         SUSPEND;
 END^
-
 
 SET TERM ; ^
 COMMIT;
