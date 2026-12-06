@@ -4,7 +4,7 @@ interface
 
 uses
   System.SysUtils, System.Classes, Data.DB,
-  FireDAC.Comp.Client,
+  FireDAC.Comp.Client,  System.Threading,
   icContactsRegisterFilter, icContactsRegisterDBService, icContactsRegisterModels;
 
 type
@@ -38,7 +38,10 @@ type
     destructor Destroy; override;
 
     function ApplyFilter(const ASourceFilter: TContactsRegisterFilter): Boolean;
+    procedure ApplyFilterAsync(const ASourceFilter: TContactsRegisterFilter; AOnComplete: TProc<Boolean>);
+
     function ResetFilter: Boolean;
+    procedure ResetFilterAsync(AOnComplete: TProc<Boolean>);
 
     function GetCurrentPersonData(out APerson: TPersonData): Boolean;
     function LoadPersonContacts(APersonID: Integer; AForceReload: Boolean = False): Boolean;
@@ -150,10 +153,88 @@ begin
   end;
 end;
 
+procedure TContactsRegisterController.ApplyFilterAsync(
+  const ASourceFilter: TContactsRegisterFilter;
+  AOnComplete: TProc<Boolean>);
+begin
+  if FIsLoading then
+  begin
+    if Assigned(AOnComplete) then
+      AOnComplete(False);
+    Exit;
+  end;
+
+  FErrorStr := string.Empty;
+
+  if Assigned(ASourceFilter) then
+     FFilter.Assign(ASourceFilter);
+
+  if not FFilter.IsValid(FErrorStr) then
+  begin
+    if Assigned(AOnComplete) then
+      AOnComplete(False);
+    Exit;
+  end;
+
+  FIsLoading := True;
+  FLastLoadedPersonID := -1;
+
+  try
+    FDBService.PrepareFindPersons(FFilter);
+  except
+    on E: Exception do
+    begin
+      FErrorStr := ExtractReadableDBError(E);
+      FIsLoading := False;
+      if Assigned(AOnComplete) then
+        AOnComplete(False);
+      Exit;
+    end;
+  end;
+
+  TTask.Run(
+    procedure
+    var
+      Success: Boolean;
+      LocalError: string;
+    begin
+      Success := False;
+      LocalError := string.Empty;
+      try
+        FDBService.OpenPersonsQuery;
+        Success := True;
+      except
+        on E: Exception do
+          LocalError := ExtractReadableDBError(E);
+      end;
+
+      TThread.Synchronize(nil,
+        procedure
+        begin
+          FErrorStr := LocalError;
+          FDBService.FinishFindPersons;
+          FIsLoading := False;
+          if Assigned(AOnComplete) then
+            AOnComplete(Success);
+        end
+      );
+    end
+  );
+
+
+end;
+
+
 function TContactsRegisterController.ResetFilter: Boolean;
 begin
   FFilter.Clear;
   Result := ApplyFilter(nil);
+end;
+
+procedure TContactsRegisterController.ResetFilterAsync(AOnComplete: TProc<Boolean>);
+begin
+  FFilter.Clear;
+  ApplyFilterAsync(nil, AOnComplete);
 end;
 
 {$ENDREGION}
@@ -282,6 +363,7 @@ begin
     end;
   end;
 end;
+
 
 {$ENDREGION}
 
