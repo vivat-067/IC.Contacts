@@ -61,7 +61,7 @@
 Для корректной работы скомпилированного приложения InfoCardsApp.exe в корневом каталоге должны находиться следующие элементы:
 
 * **fbclient:** Папка с клиентскими библиотеками СУБД Firebird 5 (`fbclient.dll`).
-* **Scripts:** Папка со скриптами развертывания структуры БД (`01 create_db.sql`, `02 create_tables.sql`, `03 create_proc.sql` и скрипты генерации тестовой нагрузки 250k+ записей).
+* **Scripts:** Папка со скриптами развертывания структуры БД (`01 create_db.sql`, `02 create_tables.sql`, `03 create_proc.sql` и скрипты тестовых данных).
 * **settings.config:** Основной файл конфигурации приложения.
 
 ### Настройка подключения к БД
@@ -83,5 +83,5 @@ This project code is provided solely to demonstrate development skills as evalua
    
 #### Контакты
 
-Автор: 
-Email: 
+Автор: Vit Vatkov  
+Email: [vivat-067@mail.ru](mailto:vivat-067@mail.ru)
