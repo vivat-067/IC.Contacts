@@ -150,6 +150,9 @@ type
     procedure SetFilterToUI;
     procedure FillGenderCombo;
 
+    procedure ExecuteFilter(const AFilter: TContactsRegisterFilter);
+    procedure ExecuteFilterAsync(const AFilter: TContactsRegisterFilter);
+
     procedure ShowContactsPersonInfoEditor(AMode: TEditorMode);
     procedure ShowContactsContactInfoEditor(AMode: TEditorMode);
 
@@ -174,6 +177,8 @@ uses
 
 
 resourcestring
+  rsWaitPlease     = 'Идёт загрузка данных. Это может занять некоторое время...';
+
   rsNoData  = 'Нет записей для отображения. Измените параметры фильтра или добавьте нового человека.';
   rsNoContactsData = 'У выбранного человека пока нет контактных данных.';
 
@@ -219,6 +224,7 @@ procedure TfraContactsRegister.Done;
 begin
   //
 end;
+
 
 
 destructor TfraContactsRegister.Destroy;
@@ -269,7 +275,7 @@ end;
 
 procedure TfraContactsRegister.acOpenPersonCardUpdate(Sender: TObject);
 begin
- (Sender as TAction).Enabled := Assigned(FContactsRegisterController) and (FPersonID > 0);
+ (Sender as TAction).Enabled :=  (not FContactsRegisterController.IsLoading) and (FPersonID > 0);
 end;
 
 
@@ -295,7 +301,7 @@ end;
 
 procedure TfraContactsRegister.acRemovePersonCardUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := Assigned(FContactsRegisterController) and (FPersonID > 0);
+  (Sender as TAction).Enabled :=  (not FContactsRegisterController.IsLoading) and (FPersonID > 0);
 end;
 
 {$ENDREGION}
@@ -323,7 +329,7 @@ end;
 
 procedure TfraContactsRegister.acAddContactUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := Assigned(FContactsRegisterController) and (FPersonID > 0);
+  (Sender as TAction).Enabled := (not FContactsRegisterController.IsLoading) and (FPersonID > 0);
 end;
 
 
@@ -334,7 +340,7 @@ end;
 
 procedure TfraContactsRegister.acOpenContactInfoUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := Assigned(FContactsRegisterController) and (FPersonID > 0)
+  (Sender as TAction).Enabled := (not FContactsRegisterController.IsLoading) and (FPersonID > 0)
                                  and (gvContacts.DataController.FocusedRowIndex >= 0);
 end;
 
@@ -364,7 +370,7 @@ end;
 
 procedure TfraContactsRegister.acRemoveContactInfoUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := Assigned(FContactsRegisterController) and (FPersonID > 0)
+  (Sender as TAction).Enabled := (not FContactsRegisterController.IsLoading) and (FPersonID > 0)
                                  and (gvContacts.DataController.FocusedRowIndex >= 0);
 end;
 
@@ -375,18 +381,49 @@ end;
 
 {$REGION 'Фильтр'}
 
-procedure TfraContactsRegister.acApplyFilterExecute(Sender: TObject);
-begin
 
-  GetFilterFromUI;
-  gvPersons.BeginUpdate;
+procedure TfraContactsRegister.ExecuteFilter(
+  const AFilter: TContactsRegisterFilter);
+begin
+ gvPersons.BeginUpdate;
   try
-    if not FContactsRegisterController.ApplyFilter(FContactsRegisterFilter) then
-       MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0);
+    if not FContactsRegisterController.ApplyFilter(AFilter) then
+      MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0)
+    else
+      UpdateSelectedPerson;
   finally
     gvPersons.EndUpdate;
   end;
+end;
 
+procedure TfraContactsRegister.ExecuteFilterAsync(
+  const AFilter: TContactsRegisterFilter);
+begin
+  if FContactsRegisterController.IsLoading then
+    Exit;
+
+  gvPersons.OptionsView.NoDataToDisplayInfoText := rsWaitPlease;
+
+  FContactsRegisterController.ApplyFilterAsync(AFilter,
+    procedure(ASuccess: Boolean)
+    begin
+      gvPersons.OptionsView.NoDataToDisplayInfoText := rsNoData;
+
+      if not ASuccess then
+      begin
+        if FContactsRegisterController.ErrorStr <> '' then
+          MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0);
+      end
+      else
+        UpdateSelectedPerson;
+    end
+  );
+end;
+
+procedure TfraContactsRegister.acApplyFilterExecute(Sender: TObject);
+begin
+  GetFilterFromUI;
+  ExecuteFilterAsync(FContactsRegisterFilter);
 end;
 
 
@@ -397,36 +434,14 @@ end;
 
 procedure TfraContactsRegister.acСlearFilterExecute(Sender: TObject);
 begin
-
   FContactsRegisterFilter.Clear;
   SetFilterToUI;
-
-  gvPersons.BeginUpdate;
-  try
-    if not FContactsRegisterController.ResetFilter then
-      MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0);
-  finally
-    gvPersons.EndUpdate;
-  end;
-
+  ExecuteFilterAsync(FContactsRegisterFilter);
 end;
 
 procedure TfraContactsRegister.acСlearFilterUpdate(Sender: TObject);
 begin
   (Sender as TAction).Enabled := not FContactsRegisterController.IsLoading;
-end;
-
-
-procedure TfraContactsRegister.chkOptionsClick(Sender: TObject);
-begin
-   SwitchUI;
-end;
-
-procedure TfraContactsRegister.clGenderGetDisplayText(
-  Sender: TcxCustomGridTableItem; ARecord: TcxCustomGridRecord;
-  var AText: string);
-begin
-    AText := GenderCodeToText(AText);
 end;
 
 procedure TfraContactsRegister.FillGenderCombo;
@@ -484,6 +499,22 @@ begin
     FContactsRegisterFilter.Age := XVarToInt(Trunc(edFilterAge.EditValue));
 end;
 
+{$ENDREGION}
+
+
+procedure TfraContactsRegister.chkOptionsClick(Sender: TObject);
+begin
+   SwitchUI;
+end;
+
+procedure TfraContactsRegister.clGenderGetDisplayText(
+  Sender: TcxCustomGridTableItem; ARecord: TcxCustomGridRecord;
+  var AText: string);
+begin
+    AText := GenderCodeToText(AText);
+end;
+
+
 procedure TfraContactsRegister.UpdateSelectedPerson;
 begin
  if (not Assigned(FContactsRegisterController)) or FContactsRegisterController.IsLoading then
@@ -517,8 +548,6 @@ procedure TfraContactsRegister.gvPersonsFocusedRecordChanged(
 begin
   UpdateSelectedPerson;
 end;
-
-{$ENDREGION}
 
 
 
