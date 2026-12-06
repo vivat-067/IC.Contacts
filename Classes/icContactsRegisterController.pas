@@ -33,6 +33,7 @@ type
     property ContactTypesDataSet: TDataSet read GetContactTypesDataSet;
 
     function InitializeData: Boolean;
+    function InitializeContactTypes: Boolean;
 
     constructor Create(AConnection: TFDConnection);
     destructor Destroy; override;
@@ -103,6 +104,19 @@ end;
 function TContactsRegisterController.GetContactTypesDataSet: TDataSet;
 begin
   Result := FDBService.ContactTypesDataSet;
+end;
+
+function TContactsRegisterController.InitializeContactTypes: Boolean;
+begin
+  Result := False;
+  FErrorStr := string.Empty;
+  try
+    FDBService.LoadContactTypes;
+    Result := True;
+  except
+    on E: Exception do
+      FErrorStr := ExtractReadableDBError(E);
+  end;
 end;
 
 function TContactsRegisterController.InitializeData: Boolean;

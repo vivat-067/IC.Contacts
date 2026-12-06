@@ -158,11 +158,15 @@ type
 
     procedure UpdateSelectedPerson;
     procedure SwitchUI;
+
+    function GetIsBusy: Boolean;
   public
     { Public declarations }
 
     procedure Init(AConnection: TFDConnection);
     procedure Done;
+
+    property IsBusy: Boolean read GetIsBusy;
 
     destructor Destroy; override;
   end;
@@ -197,34 +201,39 @@ begin
 
   FContactsRegisterController := TContactsRegisterController.Create(AConnection);
   FContactsRegisterFilter := TContactsRegisterFilter.Create;
-  FPersonID:=-1;
+  FPersonID := -1;
 
-    gvPersons.OptionsView.NoDataToDisplayInfoText := rsNoData;
-    dsPersons.DataSet  := FContactsRegisterController.PersonsDataSet;
-    edGender.Properties.Buttons[0].Visible := False;
+  gvPersons.OptionsView.NoDataToDisplayInfoText := rsNoData;
+  dsPersons.DataSet  := FContactsRegisterController.PersonsDataSet;
 
-    gvContacts.OptionsView.NoDataToDisplayInfoText := rsNoContactsData;
-    dsContacts.DataSet := FContactsRegisterController.ContactsDataSet;
+  gvContacts.OptionsView.NoDataToDisplayInfoText := rsNoContactsData;
+  dsContacts.DataSet := FContactsRegisterController.ContactsDataSet;
 
-    edGender.Properties.Buttons[0].Visible:=false;
-    edBirthDate.Properties.Buttons[0].Visible:=false;
+  edGender.Properties.Buttons[0].Visible := False;
+  edBirthDate.Properties.Buttons[0].Visible := False;
 
-   FillGenderCombo;
-   SetFilterToUI;
-   SwitchUI;
+  FillGenderCombo;
+  SetFilterToUI;
+  SwitchUI;
 
-   if not FContactsRegisterController.InitializeData then
-       MessageDlg(FContactsRegisterController.ErrorStr, mtError, [mbOK], 0)
-   else
-       UpdateSelectedPerson;
+  if not FContactsRegisterController.InitializeContactTypes then
+    MessageDlg(FContactsRegisterController.ErrorStr, mtError, [mbOK], 0)
+  else
+    ExecuteFilterAsync(FContactsRegisterFilter);
 
 end;
+
+
+function TfraContactsRegister.GetIsBusy: Boolean;
+begin
+  Result := Assigned(FContactsRegisterController) and FContactsRegisterController.IsLoading;
+end;
+
 
 procedure TfraContactsRegister.Done;
 begin
   //
 end;
-
 
 
 destructor TfraContactsRegister.Destroy;
@@ -401,14 +410,11 @@ procedure TfraContactsRegister.ExecuteFilterAsync(
 begin
   if FContactsRegisterController.IsLoading then
     Exit;
-
   gvPersons.OptionsView.NoDataToDisplayInfoText := rsWaitPlease;
-
   FContactsRegisterController.ApplyFilterAsync(AFilter,
     procedure(ASuccess: Boolean)
     begin
       gvPersons.OptionsView.NoDataToDisplayInfoText := rsNoData;
-
       if not ASuccess then
       begin
         if FContactsRegisterController.ErrorStr <> '' then
@@ -498,6 +504,7 @@ begin
   else
     FContactsRegisterFilter.Age := XVarToInt(Trunc(edFilterAge.EditValue));
 end;
+
 
 {$ENDREGION}
 

@@ -78,10 +78,12 @@ uses
 
 resourcestring
   rsAppCaption = 'Тестовый модуль';
-  rsCustomerName = 'VVV';
+  rsAppCustomerName = 'VVV';
+  rsAppIsBusyWarning = 'Выполняется загрузка данных из базы. Пожалуйста, дождитесь завершения операции перед выходом.';
 
   reDBConnectionErr = 'Не удалось подключиться к БД ';
   rsDBFailedDisconnect = 'Не удалось безопасно закрыть соединение с базой данных. Попробуйте еще раз.';
+
 
   rsExitAppQuery = 'Вы хотите завершить работу и выйти из приложения?';
 
@@ -107,18 +109,26 @@ end;
 procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 begin
 
- if MessageDlg(rsExitAppQuery, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+ if Assigned(FContactsRegisterFrame) and FContactsRegisterFrame.IsBusy then
+  begin
+    MessageDlg(rsAppIsBusyWarning, mtInformation, [mbOK], 0);
+    CanClose := False;
+    Exit;
+  end;
+
+  if MessageDlg(rsExitAppQuery, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
   begin
     CanClose := False;
     Exit;
   end;
 
   if Assigned(FContactsRegisterFrame) then
-     FContactsRegisterFrame.Done;
+    FContactsRegisterFrame.Done;
 
   CanClose := FMainController.DisconnectFromDB;
+
   if not CanClose then
-     ShowMessage(rsDBFailedDisconnect);
+    ShowMessage(rsDBFailedDisconnect);
 
 end;
 
@@ -129,7 +139,7 @@ begin
    begin
     FContactsRegisterFrame := TfraContactsRegister.Create(Self);
       SetFrameParent(panClientContainer, FContactsRegisterFrame);
-      FContactsRegisterFrame.Init(dmDB.FDConnection1);
+     FContactsRegisterFrame.Init(dmDB.FDConnection1);
    end;
 end;
 
@@ -143,7 +153,7 @@ procedure TfrmMain.acDBConnectExecute(Sender: TObject);
 begin
   if FMainController.ConnectToDB then begin
      CreateContactsRegisterFrame;
-     SetFormCaption(rsAppCaption, rsCustomerName);
+     SetFormCaption(rsAppCaption, rsAppCustomerName);
   end else
     MessageDlg(reDBConnectionErr + #13#10 +
                FMainController.ErrorStr, mtError, [mbOK], 0);
