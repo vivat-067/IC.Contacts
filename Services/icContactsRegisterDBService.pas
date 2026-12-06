@@ -8,6 +8,9 @@ uses
   FireDAC.Stan.Error, FireDAC.DApt,
   icContactsRegisterFilter, icContactsRegisterModels;
 
+const
+  cDefaultMaxRows = 500;
+
 type
   TContactsRegisterDBService = class
   private
@@ -83,12 +86,15 @@ end;
 
 procedure TContactsRegisterDBService.InitQueries;
 begin
+
   FqryPersons := CreateQuery;
-  FqryPersons.SQL.Text := 'SELECT * FROM SP_FIND_PERSONS(:F_GENDER, :F_FIO, :F_CONTACT, :F_AGE)';
+  FqryPersons.SQL.Text := 'SELECT * FROM SP_FIND_PERSONS(:F_GENDER, :F_FIO, :F_CONTACT, :F_AGE, :F_MAX_ROWS)';
+
     FqryPersons.ParamByName('F_GENDER').DataType  := ftString;
     FqryPersons.ParamByName('F_FIO').DataType     := ftString;
     FqryPersons.ParamByName('F_CONTACT').DataType := ftString;
     FqryPersons.ParamByName('F_AGE').DataType     := ftInteger;
+    FqryPersons.ParamByName('F_MAX_ROWS').DataType := ftInteger;
 
   FqryContacts := CreateQuery;
     FqryContacts.SQL.Text := 'SELECT * FROM SP_GET_PERSON_CONTACTS(:P_PERSON_ID)';
@@ -116,26 +122,24 @@ begin
   FqryPersons.DisableControls;
   try
     FqryPersons.Close;
-
     FqryPersons.ParamByName('F_GENDER').Clear;
     FqryPersons.ParamByName('F_FIO').Clear;
     FqryPersons.ParamByName('F_CONTACT').Clear;
     FqryPersons.ParamByName('F_AGE').Clear;
+    FqryPersons.ParamByName('F_MAX_ROWS').AsInteger := cDefaultMaxRows;
+
 
     if Assigned(AFilter) then
     begin
       GenderStr := Trim(AFilter.Gender);
       if GenderStr <> '' then
         FqryPersons.ParamByName('F_GENDER').AsString := GenderStr;
-
       FIOStr := Trim(AFilter.FIO);
       if Length(FIOStr) >= 2 then
         FqryPersons.ParamByName('F_FIO').AsString := FIOStr;
-
       ContactStr := Trim(AFilter.Contact);
       if Length(ContactStr) >= 4 then
         FqryPersons.ParamByName('F_CONTACT').AsString := ContactStr;
-
       if AFilter.Age >= 0 then
         FqryPersons.ParamByName('F_AGE').AsInteger := AFilter.Age;
     end;
