@@ -24,6 +24,11 @@ type
     procedure LoadContactTypes;
 
     procedure FindPersons(const AFilter: TContactsRegisterFilter);
+
+    procedure PrepareFindPersons(const AFilter: TContactsRegisterFilter);
+    procedure OpenPersonsQuery;
+    procedure FinishFindPersons;
+
     procedure LoadPersonContacts(APersonID: Integer);
 
     function AddPerson(const APerson: TPersonData): Integer;
@@ -102,13 +107,13 @@ begin
 end;
 
 
-//Основная выборка данных картотеки персональных данных с применением комбинированного фильтра
-procedure TContactsRegisterDBService.FindPersons(const AFilter: TContactsRegisterFilter);
+{$REGION 'Фильтр-Выборка'}
+
+procedure TContactsRegisterDBService.PrepareFindPersons(const AFilter: TContactsRegisterFilter);
 var
   GenderStr, FIOStr, ContactStr: string;
 begin
   FqryPersons.DisableControls;
-
   try
     FqryPersons.Close;
 
@@ -134,14 +139,37 @@ begin
       if AFilter.Age >= 0 then
         FqryPersons.ParamByName('F_AGE').AsInteger := AFilter.Age;
     end;
-
-    FqryPersons.Open;
-  finally
+  except
     FqryPersons.EnableControls;
+    raise;
   end;
 end;
 
 
+procedure TContactsRegisterDBService.OpenPersonsQuery;
+begin
+  FqryPersons.Open;
+end;
+
+
+//Основная выборка данных с применением комбинированного фильтра
+procedure TContactsRegisterDBService.FindPersons(const AFilter: TContactsRegisterFilter);
+begin
+  PrepareFindPersons(AFilter);
+  try
+    OpenPersonsQuery;
+  finally
+    FinishFindPersons;
+  end;
+end;
+
+procedure TContactsRegisterDBService.FinishFindPersons;
+begin
+  FqryPersons.EnableControls;
+end;
+
+
+{$ENDREGION}
 
 
 {$REGION 'Персона'}
@@ -160,6 +188,7 @@ begin
     FqryContacts.EnableControls;
   end;
 end;
+
 
 
 function TContactsRegisterDBService.AddPerson(const APerson: TPersonData): Integer;

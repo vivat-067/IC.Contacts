@@ -78,7 +78,7 @@ uses
 
 resourcestring
   rsAppCaption = 'Тестовый модуль';
-  rsCustomerName = 'hh';
+  rsCustomerName = 'VVV';
 
   reDBConnectionErr = 'Не удалось подключиться к БД ';
   rsDBFailedDisconnect = 'Не удалось безопасно закрыть соединение с базой данных. Попробуйте еще раз.';
