@@ -40,7 +40,6 @@ type
 
     function ApplyFilter(const ASourceFilter: TContactsRegisterFilter): Boolean;
     procedure ApplyFilterAsync(const ASourceFilter: TContactsRegisterFilter; AOnComplete: TProc<Boolean>);
-
     function ResetFilter: Boolean;
     procedure ResetFilterAsync(AOnComplete: TProc<Boolean>);
 
@@ -177,22 +176,17 @@ begin
       AOnComplete(False);
     Exit;
   end;
-
   FErrorStr := string.Empty;
-
   if Assigned(ASourceFilter) then
      FFilter.Assign(ASourceFilter);
-
   if not FFilter.IsValid(FErrorStr) then
   begin
     if Assigned(AOnComplete) then
       AOnComplete(False);
     Exit;
   end;
-
   FIsLoading := True;
   FLastLoadedPersonID := -1;
-
   try
     FDBService.PrepareFindPersons(FFilter);
   except
@@ -205,7 +199,6 @@ begin
       Exit;
     end;
   end;
-
   TTask.Run(
     procedure
     var
@@ -221,7 +214,6 @@ begin
         on E: Exception do
           LocalError := ExtractReadableDBError(E);
       end;
-
       TThread.Synchronize(nil,
         procedure
         begin
@@ -234,7 +226,6 @@ begin
       );
     end
   );
-
 end;
 
 

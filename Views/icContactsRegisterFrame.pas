@@ -137,9 +137,13 @@ type
       ANewItemRecordFocusingChanged: Boolean);
     procedure clGenderGetDisplayText(Sender: TcxCustomGridTableItem;
       ARecord: TcxCustomGridRecord; var AText: string);
-    procedure gvContactsDblClick(Sender: TObject);
-    procedure gvPersonsDblClick(Sender: TObject);
     procedure chkOptionsClick(Sender: TObject);
+    procedure gvPersonsCellDblClick(Sender: TcxCustomGridTableView;
+      ACellViewInfo: TcxGridTableDataCellViewInfo; AButton: TMouseButton;
+      AShift: TShiftState; var AHandled: Boolean);
+    procedure gvContactsCellDblClick(Sender: TcxCustomGridTableView;
+      ACellViewInfo: TcxGridTableDataCellViewInfo; AButton: TMouseButton;
+      AShift: TShiftState; var AHandled: Boolean);
   private
     { Private declarations }
     FContactsRegisterController: TContactsRegisterController;
@@ -204,6 +208,9 @@ begin
   FPersonID := -1;
 
   gvPersons.OptionsView.NoDataToDisplayInfoText := rsNoData;
+  grPersons.LockedStateImageOptions.Text := rsWaitPlease;
+  grPersons.LockedStateImageOptions.ShowText := True;
+
   dsPersons.DataSet  := FContactsRegisterController.PersonsDataSet;
 
   gvContacts.OptionsView.NoDataToDisplayInfoText := rsNoContactsData;
@@ -224,11 +231,6 @@ begin
 end;
 
 
-function TfraContactsRegister.GetIsBusy: Boolean;
-begin
-  Result := Assigned(FContactsRegisterController) and FContactsRegisterController.IsLoading;
-end;
-
 
 procedure TfraContactsRegister.Done;
 begin
@@ -244,6 +246,14 @@ begin
 end;
 
 
+function TfraContactsRegister.GetIsBusy: Boolean;
+begin
+  Result := Assigned(FContactsRegisterController) and
+            FContactsRegisterController.IsLoading;
+end;
+
+
+
 {$REGION 'Персона'}
 
 procedure TfraContactsRegister.ShowContactsPersonInfoEditor(AMode: TEditorMode);
@@ -251,14 +261,16 @@ begin
   var frmContactsPersonEditor := TfrmContactsPersonEditor.Create(Self);
   try
     frmContactsPersonEditor.Init(FContactsRegisterController, AMode);
-    if frmContactsPersonEditor.ShowModal = mrOk then  begin
-       UpdateSelectedPerson;
-       gvPersons.Controller.MakeFocusedRecordVisible;
+    if frmContactsPersonEditor.ShowModal = mrOk then
+    begin
+      UpdateSelectedPerson;
+      gvPersons.Controller.MakeFocusedRecordVisible;
     end;
-   finally
-    FreeAndNil(frmContactsPersonEditor)
+  finally
+    FreeAndNil(frmContactsPersonEditor);
   end;
 end;
+
 
 procedure TfraContactsRegister.SwitchUI;
 begin
@@ -273,7 +285,7 @@ end;
 
 procedure TfraContactsRegister.acAddPersonCardUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := not FContactsRegisterController.IsLoading;
+  (Sender as TAction).Enabled := (not IsBusy)
 end;
 
 
@@ -284,14 +296,16 @@ end;
 
 procedure TfraContactsRegister.acOpenPersonCardUpdate(Sender: TObject);
 begin
- (Sender as TAction).Enabled :=  (not FContactsRegisterController.IsLoading) and (FPersonID > 0);
+   (Sender as TAction).Enabled := (not IsBusy) and (FPersonID > 0) and
+                                  IsGridDataRowFocused(gvPersons);
 end;
 
 
 procedure TfraContactsRegister.acRemovePersonCardExecute(Sender: TObject);
 begin
- if FPersonID <= 0 then
-    Exit;
+  if IsBusy then
+     Exit;
+
   var PersonFIO := Trim(edLastName.Text + ' ' + edFirstName.Text + ' ' + edMiddleName.Text);
   if MessageDlg(Format(rsConfirmDeletePerson, [PersonFIO]),
                 mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
@@ -310,7 +324,8 @@ end;
 
 procedure TfraContactsRegister.acRemovePersonCardUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled :=  (not FContactsRegisterController.IsLoading) and (FPersonID > 0);
+ (Sender as TAction).Enabled := (not IsBusy) and (FPersonID > 0) and
+                                 IsGridDataRowFocused(gvPersons);
 end;
 
 {$ENDREGION}
@@ -338,7 +353,7 @@ end;
 
 procedure TfraContactsRegister.acAddContactUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := (not FContactsRegisterController.IsLoading) and (FPersonID > 0);
+  (Sender as TAction).Enabled := (not IsBusy) and (FPersonID > 0);
 end;
 
 
@@ -349,21 +364,19 @@ end;
 
 procedure TfraContactsRegister.acOpenContactInfoUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := (not FContactsRegisterController.IsLoading) and (FPersonID > 0)
-                                 and (gvContacts.DataController.FocusedRowIndex >= 0);
+  (Sender as TAction).Enabled := (not IsBusy) and (FPersonID > 0)
+                                 and IsGridDataRowFocused(gvContacts);
 end;
 
 
 procedure TfraContactsRegister.acRemoveContactInfoExecute(Sender: TObject);
 var
-  Rec: TcxCustomGridRecord;
   ContactID: Integer;
 begin
-  Rec := gvContacts.Controller.FocusedRecord;
-  if (FPersonID <= 0) or (not Assigned(Rec)) or (not Rec.IsData) then
-    Exit;
+  if IsBusy  then
+     Exit;
 
-  ContactID := XVarToInt(Rec.Values[clContactID.Index], -1);
+  ContactID := XVarToInt(gvContacts.Controller.FocusedRecord.Values[clContactID.Index], -1);
   if (ContactID <= 0) or (MessageDlg(rsConfirmDeleteContact, mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
     Exit;
 
@@ -376,20 +389,18 @@ begin
   end;
 end;
 
-
 procedure TfraContactsRegister.acRemoveContactInfoUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := (not FContactsRegisterController.IsLoading) and (FPersonID > 0)
-                                 and (gvContacts.DataController.FocusedRowIndex >= 0);
-end;
+  (Sender as TAction).Enabled := (not IsBusy)  and (FPersonID > 0)
+                                 and IsGridDataRowFocused(gvContacts);
 
+end;
 
 {$ENDREGION}
 
 
 
 {$REGION 'Фильтр'}
-
 
 procedure TfraContactsRegister.ExecuteFilter(
   const AFilter: TContactsRegisterFilter);
@@ -405,26 +416,36 @@ begin
   end;
 end;
 
+
 procedure TfraContactsRegister.ExecuteFilterAsync(
   const AFilter: TContactsRegisterFilter);
 begin
-  if FContactsRegisterController.IsLoading then
+  if IsBusy then
     Exit;
-  gvPersons.OptionsView.NoDataToDisplayInfoText := rsWaitPlease;
+
+  grPersons.Enabled := False;
+  gvPersons.BeginUpdate(lsimImmediate);
+
   FContactsRegisterController.ApplyFilterAsync(AFilter,
     procedure(ASuccess: Boolean)
     begin
-      gvPersons.OptionsView.NoDataToDisplayInfoText := rsNoData;
-      if not ASuccess then
-      begin
-        if FContactsRegisterController.ErrorStr <> '' then
+      try
+        if not Assigned(FContactsRegisterController) then
+          Exit;
+
+        if (not ASuccess) and (FContactsRegisterController.ErrorStr <> '') then
           MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0);
-      end
-      else
+      finally
+        gvPersons.EndUpdate;
+        grPersons.Enabled := True;
+      end;
+
+      if ASuccess then
         UpdateSelectedPerson;
     end
   );
 end;
+
 
 procedure TfraContactsRegister.acApplyFilterExecute(Sender: TObject);
 begin
@@ -435,7 +456,7 @@ end;
 
 procedure TfraContactsRegister.acApplyFilterUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := not FContactsRegisterController.IsLoading;
+  (Sender as TAction).Enabled := (not IsBusy);
 end;
 
 procedure TfraContactsRegister.acСlearFilterExecute(Sender: TObject);
@@ -447,7 +468,7 @@ end;
 
 procedure TfraContactsRegister.acСlearFilterUpdate(Sender: TObject);
 begin
-  (Sender as TAction).Enabled := not FContactsRegisterController.IsLoading;
+  (Sender as TAction).Enabled := (not IsBusy);
 end;
 
 procedure TfraContactsRegister.FillGenderCombo;
@@ -521,39 +542,41 @@ begin
     AText := GenderCodeToText(AText);
 end;
 
-
-procedure TfraContactsRegister.UpdateSelectedPerson;
-begin
- if (not Assigned(FContactsRegisterController)) or FContactsRegisterController.IsLoading then
-    Exit;
-  if IsGridDataRowFocused(gvPersons) then
-    FPersonID := XVarToInt(gvPersons.Controller.FocusedRecord.Values[clID.Index], -1)
-  else
-    FPersonID := -1;
-  if not FContactsRegisterController.LoadPersonContacts(FPersonID) then
-     MessageDlg(FContactsRegisterController.ErrorStr, mtError, [mbOK], 0);
-end;
-
-
-procedure TfraContactsRegister.gvPersonsDblClick(Sender: TObject);
-begin
-  if (FPersonID > 0) and IsGridDataRowFocused(gvPersons) then
-     acOpenPersonCard.Execute;
-end;
-
-
-procedure TfraContactsRegister.gvContactsDblClick(Sender: TObject);
-begin
-  if (FPersonID > 0) and IsGridDataRowFocused(gvContacts) then
-    acOpenContactInfo.Execute;
-end;
-
-
 procedure TfraContactsRegister.gvPersonsFocusedRecordChanged(
   Sender: TcxCustomGridTableView; APrevFocusedRecord,
   AFocusedRecord: TcxCustomGridRecord; ANewItemRecordFocusingChanged: Boolean);
 begin
   UpdateSelectedPerson;
+end;
+
+
+procedure TfraContactsRegister.UpdateSelectedPerson;
+begin
+ if (IsBusy)  then
+     Exit;
+
+  if IsGridDataRowFocused(gvPersons) then
+    FPersonID := XVarToInt(gvPersons.Controller.FocusedRecord.Values[clID.Index], -1)
+  else
+    FPersonID := -1;
+
+  if not FContactsRegisterController.LoadPersonContacts(FPersonID) then
+     MessageDlg(FContactsRegisterController.ErrorStr, mtError, [mbOK], 0);
+end;
+
+
+procedure TfraContactsRegister.gvPersonsCellDblClick(
+  Sender: TcxCustomGridTableView; ACellViewInfo: TcxGridTableDataCellViewInfo;
+  AButton: TMouseButton; AShift: TShiftState; var AHandled: Boolean);
+begin
+     acOpenPersonCard.Execute;
+end;
+
+procedure TfraContactsRegister.gvContactsCellDblClick(
+  Sender: TcxCustomGridTableView; ACellViewInfo: TcxGridTableDataCellViewInfo;
+  AButton: TMouseButton; AShift: TShiftState; var AHandled: Boolean);
+begin
+    acOpenContactInfo.Execute;
 end;
 
 

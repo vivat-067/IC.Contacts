@@ -21,7 +21,6 @@
       Height = 723
       TabOrder = 6
       object gvPersons: TcxGridDBTableView
-        OnDblClick = gvPersonsDblClick
         Navigator.Buttons.CustomButtons = <>
         Navigator.Buttons.First.Visible = True
         Navigator.Buttons.PriorPage.Visible = True
@@ -50,6 +49,7 @@
         FindPanel.ShowNextButton = False
         FindPanel.ShowPreviousButton = False
         ScrollbarAnnotations.CustomAnnotations = <>
+        OnCellDblClick = gvPersonsCellDblClick
         OnFocusedRecordChanged = gvPersonsFocusedRecordChanged
         DataController.DataSource = dsPersons
         DataController.Summary.DefaultGroupSummaryItems = <>
@@ -214,7 +214,6 @@
       Height = 425
       TabOrder = 14
       object gvContacts: TcxGridDBTableView
-        OnDblClick = gvContactsDblClick
         Navigator.Buttons.CustomButtons = <>
         Navigator.Buttons.First.Visible = True
         Navigator.Buttons.PriorPage.Visible = True
@@ -243,6 +242,7 @@
         FindPanel.ShowNextButton = False
         FindPanel.ShowPreviousButton = False
         ScrollbarAnnotations.CustomAnnotations = <>
+        OnCellDblClick = gvContactsCellDblClick
         DataController.DataSource = dsContacts
         DataController.Summary.DefaultGroupSummaryItems = <>
         DataController.Summary.FooterSummaryItems = <>
