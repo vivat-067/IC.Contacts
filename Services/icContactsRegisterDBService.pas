@@ -9,7 +9,7 @@ uses
   icContactsRegisterFilter, icContactsRegisterModels;
 
 const
-  cDefaultMaxRows = 500;
+  cDefaultMaxRows = 500;   // Временная константа (позже user option)
 
 type
   TContactsRegisterDBService = class

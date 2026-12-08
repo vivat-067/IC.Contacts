@@ -115,18 +115,14 @@ begin
     CanClose := False;
     Exit;
   end;
-
   if MessageDlg(rsExitAppQuery, mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
   begin
     CanClose := False;
     Exit;
   end;
-
   if Assigned(FContactsRegisterFrame) then
     FContactsRegisterFrame.Done;
-
   CanClose := FMainController.DisconnectFromDB;
-
   if not CanClose then
     ShowMessage(rsDBFailedDisconnect);
 

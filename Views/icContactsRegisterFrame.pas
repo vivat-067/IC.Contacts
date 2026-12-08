@@ -21,6 +21,10 @@ uses
   icContactsRegisterFilter, cxDBEdit, cxLabel, cxDBLabel, cxImageComboBox,
   cxRadioGroup;
 
+const
+  cUseAsyncFilter = True; // Временная константа (позже user option)
+
+
 
 type
   TfraContactsRegister = class(TFrame)
@@ -150,12 +154,16 @@ type
     FContactsRegisterFilter: TContactsRegisterFilter;
     FPersonID: Integer;
 
+    FIsDestroying: Boolean;
+
     procedure GetFilterFromUI;
     procedure SetFilterToUI;
     procedure FillGenderCombo;
 
     procedure ExecuteFilter(const AFilter: TContactsRegisterFilter);
     procedure ExecuteFilterAsync(const AFilter: TContactsRegisterFilter);
+
+    procedure RunFilter(const AFilter: TContactsRegisterFilter);
 
     procedure ShowContactsPersonInfoEditor(AMode: TEditorMode);
     procedure ShowContactsContactInfoEditor(AMode: TEditorMode);
@@ -234,14 +242,21 @@ end;
 
 procedure TfraContactsRegister.Done;
 begin
-  //
+  FIsDestroying := True;
+  if Assigned(dsPersons) then
+    dsPersons.DataSet := nil;
+  if Assigned(dsContacts) then
+    dsContacts.DataSet := nil;
 end;
 
 
 destructor TfraContactsRegister.Destroy;
 begin
+  Done;
+
   FreeAndNil(FContactsRegisterFilter);
   FreeAndNil(FContactsRegisterController);
+
   inherited;
 end;
 
@@ -400,10 +415,20 @@ end;
 
 {$REGION 'Фильтр'}
 
+
+procedure TfraContactsRegister.RunFilter(const AFilter: TContactsRegisterFilter);
+begin
+  if cUseAsyncFilter then
+    ExecuteFilterAsync(AFilter)
+  else
+    ExecuteFilter(AFilter);
+end;
+
 procedure TfraContactsRegister.ExecuteFilter(
   const AFilter: TContactsRegisterFilter);
 begin
- gvPersons.BeginUpdate;
+  gvPersons.BeginUpdate(lsimImmediate);
+  grPersons.Repaint;
   try
     if not FContactsRegisterController.ApplyFilter(AFilter) then
       MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0)
@@ -415,20 +440,18 @@ begin
 end;
 
 
+
 procedure TfraContactsRegister.ExecuteFilterAsync(
   const AFilter: TContactsRegisterFilter);
 begin
-  if IsBusy then
-    Exit;
-
-  gvPersons.BeginUpdate; // Без lsimImmediate, чтобы не было лишней перерисовки
+  gvPersons.BeginUpdate(lsimImmediate);
   FContactsRegisterController.ApplyFilterAsync(AFilter,
     procedure(ASuccess: Boolean)
     begin
-      try
-        if not Assigned(FContactsRegisterController) then
-          Exit;
+      if FIsDestroying or (not Assigned(FContactsRegisterController)) then
+        Exit;
 
+      try
         if (not ASuccess) and (FContactsRegisterController.ErrorStr <> '') then
           MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0);
       finally
@@ -441,11 +464,10 @@ begin
   );
 end;
 
-
 procedure TfraContactsRegister.acApplyFilterExecute(Sender: TObject);
 begin
   GetFilterFromUI;
-  ExecuteFilterAsync(FContactsRegisterFilter);
+  RunFilter(FContactsRegisterFilter);
 end;
 
 
@@ -458,7 +480,7 @@ procedure TfraContactsRegister.acСlearFilterExecute(Sender: TObject);
 begin
   FContactsRegisterFilter.Clear;
   SetFilterToUI;
-  ExecuteFilterAsync(FContactsRegisterFilter);
+  RunFilter(FContactsRegisterFilter);
 end;
 
 procedure TfraContactsRegister.acСlearFilterUpdate(Sender: TObject);
