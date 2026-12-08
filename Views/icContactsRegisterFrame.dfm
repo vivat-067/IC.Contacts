@@ -498,7 +498,7 @@
       Parent = lgFilter
       CaptionOptions.Text = #1055#1086#1083':'
       Control = cmbFilterGender
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 100
       ControlOptions.ShowBorder = False
       Index = 1
@@ -507,7 +507,7 @@
       Parent = lgFilter
       CaptionOptions.Text = #1050#1086#1085#1090#1072#1082#1090':'
       Control = edFilterContact
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 150
       ControlOptions.ShowBorder = False
       Index = 3
@@ -516,7 +516,7 @@
       Parent = lgFilter
       CaptionOptions.Text = #1042#1086#1079#1088#1072#1089#1090':'
       Control = edFilterAge
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 35
       ControlOptions.ShowBorder = False
       Index = 4
@@ -525,7 +525,7 @@
       Parent = lgFilter
       CaptionOptions.Text = #1060#1048#1054':'
       Control = edFilterFIO
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 121
       ControlOptions.ShowBorder = False
       Index = 2
@@ -557,7 +557,7 @@
       Parent = lgInfoCardPerson
       CaptionOptions.Text = #1060#1072#1084#1080#1083#1080#1103':'
       Control = edLastName
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 121
       ControlOptions.ShowBorder = False
       Index = 2
@@ -566,7 +566,7 @@
       Parent = lgInfoCardPerson
       CaptionOptions.Text = #1048#1084#1103':'
       Control = edFirstName
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 121
       ControlOptions.ShowBorder = False
       Index = 3
@@ -684,7 +684,7 @@
       AlignVert = avTop
       CaptionOptions.Text = #1055#1086#1083':'
       Control = edGender
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 121
       ControlOptions.ShowBorder = False
       Index = 5
@@ -693,7 +693,7 @@
       Parent = lgInfoCardPerson
       CaptionOptions.Text = #1054#1090#1095#1077#1089#1090#1074#1086':'
       Control = edMiddleName
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 121
       ControlOptions.ShowBorder = False
       Index = 4
@@ -703,7 +703,7 @@
       AlignHorz = ahClient
       CaptionOptions.Text = #1044#1072#1090#1072' '#1088#1086#1078#1076#1077#1085#1080#1103':'
       Control = edBirthDate
-      ControlOptions.OriginalHeight = 27
+      ControlOptions.OriginalHeight = 23
       ControlOptions.OriginalWidth = 121
       ControlOptions.ShowBorder = False
       Index = 0

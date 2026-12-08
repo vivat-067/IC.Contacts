@@ -375,11 +375,9 @@ var
 begin
   if IsBusy  then
      Exit;
-
   ContactID := XVarToInt(gvContacts.Controller.FocusedRecord.Values[clContactID.Index], -1);
   if (ContactID <= 0) or (MessageDlg(rsConfirmDeleteContact, mtConfirmation, [mbYes, mbNo], 0) <> mrYes) then
     Exit;
-
   gvContacts.BeginUpdate;
   try
     if not FContactsRegisterController.DeleteContact(FPersonID, ContactID) then
@@ -423,9 +421,7 @@ begin
   if IsBusy then
     Exit;
 
-  grPersons.Enabled := False;
-  gvPersons.BeginUpdate(lsimImmediate);
-
+  gvPersons.BeginUpdate; // Без lsimImmediate, чтобы не было лишней перерисовки
   FContactsRegisterController.ApplyFilterAsync(AFilter,
     procedure(ASuccess: Boolean)
     begin
@@ -437,7 +433,6 @@ begin
           MessageDlg(FContactsRegisterController.ErrorStr, mtWarning, [mbOK], 0);
       finally
         gvPersons.EndUpdate;
-        grPersons.Enabled := True;
       end;
 
       if ASuccess then
